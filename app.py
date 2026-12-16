@@ -6,25 +6,21 @@ import streamlit as st
 
 
 MODEL_PATH = Path(__file__).resolve().parent / "worldskills_output" / "module_b" / "model.joblib"
-ID_COLUMN = "sample_id"
 
 
 def predict_csv(upload, model):
-    data = pd.read_csv(upload, dtype={ID_COLUMN: "string"})
+    data = pd.read_csv(upload)
     features = list(model.feature_names_in_)
-    missing = [column for column in [ID_COLUMN, *features] if column not in data]
+    missing = [column for column in features if column not in data]
     if missing:
         raise ValueError(f"В CSV отсутствуют колонки {', '.join(missing)}.")
     if data.empty:
         raise ValueError("В CSV нет строк с данными.")
 
-    sample_ids = data[ID_COLUMN].str.strip()
-    if sample_ids.isna().any() or sample_ids.eq("").any() or not sample_ids.is_unique:
-        raise ValueError("У каждого осколка должен быть заполненный уникальный sample_id.")
-
     measurements = data[features].apply(pd.to_numeric)
     predictions = model.predict(measurements)
-    return pd.DataFrame({ID_COLUMN: sample_ids, "predict": predictions})
+    sample_ids = [f"{number:03d}" for number in range(1, len(data) + 1)]
+    return pd.DataFrame({"sample_id": sample_ids, "predict": predictions})
 
 
 def show_predictions(model):
@@ -32,8 +28,9 @@ def show_predictions(model):
         st.info("Выполните модуль B, чтобы получить model.joblib.")
         return
 
-    columns = ", ".join([ID_COLUMN, *model.feature_names_in_])
+    columns = ", ".join(model.feature_names_in_)
     st.caption(f"Колонки в CSV — {columns}. Разделитель — запятая.")
+    st.caption("В результате sample_id показывает номер записи в загруженном CSV.")
     upload = st.file_uploader("Загрузите CSV с измерениями", type="csv")
     if upload is None:
         return
